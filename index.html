@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoPulse — Interactive Global Dashboard & Travel Planner</title>
+  
+  <!-- Premium Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Icon Pack -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- External CDN Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  
+  <!-- Core Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Animated Background Spheres for Glassmorphic Depth -->
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+
+  <!-- Notification Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <div class="app-container">
+    <!-- Premium Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <i class="fa-solid fa-earth-americas pulse-icon"></i>
+        <h1>GeoPulse</h1>
+        <span class="badge">v1.1</span>
+      </div>
+      
+      <!-- Interactive Autocomplete Search Box -->
+      <div class="search-section">
+        <div class="search-wrapper">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input 
+            type="text" 
+            id="country-search" 
+            placeholder="Search countries (e.g. Japan, Brazil, Egypt...)" 
+            autocomplete="off"
+            aria-label="Search countries"
+          >
+          <button id="clear-search-btn" class="clear-search-btn" title="Clear input" style="display: none;">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="search-suggestions" class="search-suggestions scrollbar-styled"></div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="quick-actions">
+        <button id="random-compare-btn" class="btn btn-secondary" title="Compare random countries">
+          <i class="fa-solid fa-shuffle"></i> Compare Random
+        </button>
+        <button id="clear-all-btn" class="btn btn-danger" title="Clear comparison playground">
+          <i class="fa-solid fa-trash-can"></i> Clear All
+        </button>
+      </div>
+    </header>
+
+    <!-- Resilience & Diagnostics Top Bar -->
+    <section class="diagnostics-panel glass-panel">
+      <div class="panel-header">
+        <i class="fa-solid fa-vial-virus diagnostic-icon"></i>
+        <h3>Resilience Diagnostics & API Latency Controls</h3>
+      </div>
+      <div class="panel-controls">
+        <div class="control-item text-danger">
+          <label class="switch">
+            <input type="checkbox" id="toggle-force-failure">
+            <span class="slider round"></span>
+          </label>
+          <span><i class="fa-solid fa-skull"></i> Force 500 API Error</span>
+        </div>
+
+        <div class="control-item text-warning">
+          <label class="switch">
+            <input type="checkbox" id="toggle-offline-mode">
+            <span class="slider round"></span>
+          </label>
+          <span><i class="fa-solid fa-wifi-slash"></i> Force Offline Mode</span>
+        </div>
+
+        <div class="control-item text-primary">
+          <label class="switch">
+            <input type="checkbox" id="toggle-slow-network">
+            <span class="slider round"></span>
+          </label>
+          <span><i class="fa-solid fa-gauge-simple-high"></i> Simulate 3s Slow API</span>
+        </div>
+
+        <div class="control-separator"></div>
+
+        <div class="control-item active-fetch-group">
+          <button id="cancel-fetch-btn" class="btn btn-abort" disabled>
+            <i class="fa-solid fa-hand"></i> Abort Active Request
+          </button>
+          <span id="active-request-indicator" class="request-indicator">
+            <span class="pulse-dot"></span> Ready
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Layout -->
+    <main class="app-workspace">
+      
+      <!-- Left Sidebar: Demographics & Geographical Filters -->
+      <aside class="sidebar-filters glass-panel">
+        <div class="sidebar-header">
+          <h2><i class="fa-solid fa-sliders"></i> Smart Filters</h2>
+          <button id="reset-filters-btn" class="btn-text-link">Reset</button>
+        </div>
+
+        <!-- Filter group: Regions -->
+        <div class="filter-group">
+          <label>Continents / Regions</label>
+          <div class="checkbox-grid">
+            <label class="checkbox-container">
+              <input type="checkbox" class="region-filter" value="Africa" checked>
+              <span class="checkmark"></span> Africa
+            </label>
+            <label class="checkbox-container">
+              <input type="checkbox" class="region-filter" value="Americas" checked>
+              <span class="checkmark"></span> Americas
+            </label>
+            <label class="checkbox-container">
+              <input type="checkbox" class="region-filter" value="Asia" checked>
+              <span class="checkmark"></span> Asia
+            </label>
+            <label class="checkbox-container">
+              <input type="checkbox" class="region-filter" value="Europe" checked>
+              <span class="checkmark"></span> Europe
+            </label>
+            <label class="checkbox-container">
+              <input type="checkbox" class="region-filter" value="Oceania" checked>
+              <span class="checkmark"></span> Oceania
+            </label>
+          </div>
+        </div>
+
+        <!-- Filter group: Population Slider -->
+        <div class="filter-group">
+          <div class="filter-label-row">
+            <label for="population-min">Min Population</label>
+            <span id="population-min-label">0</span>
+          </div>
+          <input type="range" id="population-min" min="0" max="1500000000" step="5000000" value="0" class="styled-range">
+
+          <div class="filter-label-row mt-sm">
+            <label for="population-max">Max Population</label>
+            <span id="population-max-label">1.5B</span>
+          </div>
+          <input type="range" id="population-max" min="0" max="1500000000" step="5000000" value="1500000000" class="styled-range">
+        </div>
+
+        <!-- Filter group: Gini Slider -->
+        <div class="filter-group">
+          <div class="filter-label-row">
+            <label for="gini-slider">Max Inequality (Gini)</label>
+            <span id="gini-label">Any</span>
+          </div>
+          <input type="range" id="gini-slider" min="20" max="70" step="1" value="70" class="styled-range">
+          <span class="range-caption">Lower Gini = more economic equality</span>
+        </div>
+
+        <!-- Filter group: Landlocked status -->
+        <div class="filter-group">
+          <label>Geography Details</label>
+          <div class="radio-group">
+            <label class="radio-container">
+              <input type="radio" name="landlocked-filter" value="any" checked>
+              <span class="radio-checkmark"></span> Any
+            </label>
+            <label class="radio-container">
+              <input type="radio" name="landlocked-filter" value="yes">
+              <span class="radio-checkmark"></span> Landlocked only
+            </label>
+            <label class="radio-container">
+              <input type="radio" name="landlocked-filter" value="no">
+              <span class="radio-checkmark"></span> Coastal / Island only
+            </label>
+          </div>
+        </div>
+
+        <!-- Matching results summary -->
+        <div class="sidebar-footer">
+          <div class="status-summary">
+            <span id="matching-count">0</span> matching countries of <span id="total-count">0</span> loaded
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Dashboard Area -->
+      <section class="dashboard-area">
+        
+        <!-- Section: Comparison Playground -->
+        <div class="comparison-section">
+          <div class="section-title-row">
+            <h2><i class="fa-solid fa-columns"></i> Side-by-Side Playground</h2>
+            <span class="limit-caption">Compare up to 4 countries (Select from search list)</span>
+          </div>
+
+          <!-- Active Comparison Grid -->
+          <div id="comparison-grid" class="comparison-grid">
+            <!-- Empty state displayed by default -->
+            <div id="playground-empty-state" class="empty-state-card glass-panel">
+              <i class="fa-solid fa-map-location-dot bounce-icon"></i>
+              <h3>Your Comparison Playground is Empty</h3>
+              <p>Search and select countries in the top bar, or use the "Compare Random" button to populate the dashboard.</p>
+              <button id="empty-state-random-btn" class="btn btn-primary">
+                <i class="fa-solid fa-shuffle"></i> Pop Random Countries
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Live Clocks & Currency Converter Utilities -->
+        <div class="utilities-grid">
+          
+          <!-- Live Capital Clocks widget -->
+          <div class="clock-utility glass-panel">
+            <div class="utility-header">
+              <h3><i class="fa-solid fa-clock"></i> Capital World Times</h3>
+              <span class="utility-badge">Live</span>
+            </div>
+            <div id="clocks-container" class="clocks-container scrollbar-styled">
+              <!-- Dynamically populated or empty state -->
+              <p class="utility-empty-text">Select countries to see capital times.</p>
+            </div>
+          </div>
+
+          <!-- Currency Matrix Converter widget -->
+          <div class="currency-utility glass-panel">
+            <div class="utility-header">
+              <h3><i class="fa-solid fa-arrows-left-right-to-line"></i> Dynamic Currency Converter</h3>
+              <span class="utility-badge">Real-time Rates</span>
+            </div>
+            <div class="currency-converter-body">
+              <div class="converter-input-row">
+                <div class="input-col">
+                  <label for="currency-source-val">Base Amount</label>
+                  <input type="number" id="currency-source-val" value="100" min="0">
+                </div>
+                <div class="input-col">
+                  <label for="currency-source-select">Base Currency</label>
+                  <select id="currency-source-select" class="styled-select">
+                    <option value="USD">USD ($)</option>
+                  </select>
+                </div>
+              </div>
+              
+              <!-- Matrix of resulting converted currencies -->
+              <div id="currency-matrix-list" class="currency-matrix-list scrollbar-styled">
+                <p class="utility-empty-text">Select countries to populate exchange matrix.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Section: Charts & Analytics -->
+        <div class="analytics-section glass-panel">
+          <div class="utility-header">
+            <h3><i class="fa-solid fa-chart-simple"></i> Visual Comparisons & Analytics</h3>
+          </div>
+          
+          <div class="charts-layout">
+            <div class="chart-container">
+              <h4>Population Size Comparison (Log Scale)</h4>
+              <div class="canvas-wrapper">
+                <canvas id="populationChart"></canvas>
+              </div>
+            </div>
+            
+            <div class="chart-separator"></div>
+
+            <div class="chart-container">
+              <h4>Surface Land Area (sq km)</h4>
+              <div class="canvas-wrapper">
+                <canvas id="areaChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Footer information -->
+    <footer class="app-footer glass-panel">
+      <div class="footer-left">
+        <p>&copy; 2026 GeoPulse. Built for high-reliability public API consumption.</p>
+      </div>
+      <div class="footer-right">
+        <span><i class="fa-solid fa-plug"></i> Connected to REST Countries, Open-Meteo & Open ER API</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Main Controller Scripts -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
